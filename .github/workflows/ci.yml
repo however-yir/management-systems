@@ -22,6 +22,12 @@ jobs:
           done
           test -f README.md || { echo "MISSING: README.md"; exit 1; }
           echo "=== All 10 subdirectories verified ==="
+      - name: Reject tracked Java build output
+        run: |
+          if git ls-files --error-unmatch -- '*.class' >/dev/null 2>&1; then
+            echo "::error::Remove compiled .class files from version control"
+            exit 1
+          fi
 
   # ===== Spring Boot Compile (matrix) =====
   build-spring-boot:
@@ -72,12 +78,12 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
       - name: Compile StudentCore
+        working-directory: spring-boot/StudentCore/完整源码/demo6
         run: |
-          cd spring-boot/StudentCore/完整源码/demo6
-          CP=$(find lib -name "*.jar" | tr '\n' ':')
-          find src -name "*.java" > sources.txt
-          javac -cp "$CP" @sources.txt || { echo "StudentCore compile failed"; exit 1; }
-          echo "StudentCore compile OK"
+          classes="$(mktemp -d)"
+          find src -name '*.java' > "$classes/sources.txt"
+          javac -encoding UTF-8 -cp 'lib/*' -d "$classes" @"$classes/sources.txt"
+          test -s "$classes/com/system/view/Login.class"
 
   # ===== Django Check (matrix) =====
   check-django:
@@ -94,9 +100,12 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.10'
+      - name: Install project dependencies
+        working-directory: ${{ matrix.project.dir }}
+        run: python -m pip install -r requirements.txt
       - name: Django check ${{ matrix.project.name }}
+        working-directory: ${{ matrix.project.dir }}
         run: |
-          pip install django
-          cd ${{ matrix.project.dir }}
-          python -c "import django; print(f'Django {django.__version__} OK')"
-          python manage.py check 2>&1 || echo "::warning::manage.py check returned non-zero (may need DB settings)"
+          export DJANGO_SECRET_KEY="$(python -c 'import secrets; print(secrets.token_urlsafe(48))')"
+          export DB_PASSWORD="$(python -c 'import secrets; print(secrets.token_urlsafe(24))')"
+          python manage.py check

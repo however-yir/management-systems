@@ -1,5 +1,9 @@
 .DS_Store
 *.pyc
+*.class
+/spring-boot/StudentCore/完整源码/demo6/out/
+/spring-boot/StudentCore/完整源码/demo6/.sources.list
+/spring-boot/StudentCore/完整源码/demo6/config/db.properties
 __pycache__/
 *.egg-info/
 dist/
